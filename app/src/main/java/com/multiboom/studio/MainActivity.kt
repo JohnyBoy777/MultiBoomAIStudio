@@ -402,8 +402,8 @@ private fun ScenesScreen(series:SeriesEntity?,episode:EpisodeEntity?,episodes:Li
                     TextButton({edit(scene)}){Text("Редактировать")}
                     TextButton({photo(scene)}){Text("Картинка")}
                     TextButton({speak(scene.dialogue)}){Text("Слушать")}
-                    IconButton(onClick={if(index>0)({swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index-1])}) else ({})},enabled=index>0){Icon(Icons.Default.ArrowUpward,"Выше")}
-                    IconButton(onClick={if(index<items.lastIndex)({swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index+1])}) else ({})},enabled=index<items.lastIndex){Icon(Icons.Default.ArrowDownward,"Ниже")}
+                    IconButton(onClick={if(index>0)swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index-1])},enabled=index>0){Icon(Icons.Default.ArrowUpward,"Выше")}
+                    IconButton(onClick={if(index<items.lastIndex)swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index+1])},enabled=index<items.lastIndex){Icon(Icons.Default.ArrowDownward,"Ниже")}
                     IconButton({remove(scene)}){Icon(Icons.Default.Delete,"Удалить")}
                 }
             }
