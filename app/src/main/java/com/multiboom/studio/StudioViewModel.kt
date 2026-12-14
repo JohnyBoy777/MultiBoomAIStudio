@@ -80,6 +80,30 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         message.value = "Создан офлайн-черновик из ${draft.scenes.size} сцен. Это шаблон, не генерация облачного ИИ."
     }
 
+    fun storyboardFromEpisode() = viewModelScope.launch {
+        val seriesId=selectedSeriesId.value
+        val episodeId=selectedEpisodeId.value
+        if(seriesId==null||episodeId==null){
+            message.value="Сначала открой серию, для которой нужна раскадровка."
+            return@launch
+        }
+        try {
+            val series=dao.seriesById(seriesId) ?: error("Мультсериал не найден")
+            val episode=dao.episodeById(episodeId) ?: error("Серия не найдена")
+            val existing=dao.scenesOnce(episodeId)
+            if(existing.isNotEmpty()){
+                message.value="В серии уже есть сцены. Добавьте новую серию, чтобы не потерять работу."
+                return@launch
+            }
+            val heroes=dao.allCharactersOnce(seriesId)
+            val draft=StoryEngine.forEpisode(series,heroes,episode.title,episode.outline,episodeId)
+            draft.scenes.forEach { dao.insertScene(it) }
+            message.value="Создана раскадровка из ${draft.scenes.size} сцен. Добавьте иллюстрации для MP4."
+        } catch(e:Exception) {
+            message.value="Ошибка создания раскадровки: ${e.message ?: "Неизвестная ошибка"}"
+        }
+    }
+
     fun addScene(title: String, action: String, dialogue: String, duration: Int) = viewModelScope.launch {
         val episode=selectedEpisodeId.value ?: return@launch
         dao.insertScene(SceneEntity(episodeId=episode, position=scenes.value.size, title=title.ifBlank { "Новая сцена" },
