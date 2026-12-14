@@ -175,11 +175,17 @@ fun MultiBoomApp(vm: StudioViewModel, speech: SpeechManager) {
                             {selectedPhotoCharacter=it;imagePicker.launch(arrayOf("image/*"))},{vm.removeCharacter(it)},
                             {screen="projects"})
                         "episodes"->EpisodesScreen(chosenSeries,episodes,{createEpisode=true},{generateScript=true},
-                            {vm.selectEpisode(it.id);screen="scenes"},{vm.removeEpisode(it)},{screen="projects"})
-                        "scenes"->ScenesScreen(chosenSeries,chosenEpisode,episodes,scenes,{createScene=true},
+                            {vm.selectEpisode(it.id);screen="scenes"},
+                            { vm.selectEpisode(it.id);screen="scenes";vm.storyboardFromEpisode() },
+                            {vm.removeEpisode(it)},{screen="projects"})
+                        "scenes"->ScenesScreen(chosenSeries,chosenEpisode,episodes,scenes,
+                            { vm.storyboardFromEpisode() },{createScene=true},
                             {editedScene=it},{selectedPhotoScene=it;imagePicker.launch(arrayOf("image/*"))},
                             {vm.removeScene(it)},{a,b->vm.swapScenes(a,b)},
-                            { vm.exportEpisode(false);screen="renders" },{speech.speak(it)},
+                            { vm.exportEpisode(false);screen="renders" },
+                            { if(!speech.speak(it))Toast.makeText(ctx,
+                                "Озвучка недоступна. Проверьте голосовой движок Android и текст реплики.",
+                                Toast.LENGTH_LONG).show() },
                             {screen="episodes"})
                         "renders"->RendersScreen(jobs,chosenEpisode,busy,progress,exported,
                             {vm.exportEpisode(false)},{vm.exportEpisode(true)})
@@ -338,7 +344,8 @@ private fun CharactersScreen(series:SeriesEntity?,items:List<CharacterEntity>,on
 
 @Composable
 private fun EpisodesScreen(series:SeriesEntity?,items:List<EpisodeEntity>,add:()->Unit,
-                           draft:()->Unit,open:(EpisodeEntity)->Unit,delete:(EpisodeEntity)->Unit,select:()->Unit){
+                           draft:()->Unit,open:(EpisodeEntity)->Unit,autodraft:(EpisodeEntity)->Unit,
+                           delete:(EpisodeEntity)->Unit,select:()->Unit){
     MainScroll {
         TitleBlock("Сезоны и серии",series?.title ?: "Выбери проект")
         if(series==null){Button(select){Text("К мультсериалам")};return@MainScroll}
@@ -353,13 +360,18 @@ private fun EpisodesScreen(series:SeriesEntity?,items:List<EpisodeEntity>,add:()
             Text(item.title,fontWeight=FontWeight.Bold,fontSize=19.sp)
             Text(item.outline.ifBlank { "Сценарий ещё не добавлен" },maxLines=4,overflow=TextOverflow.Ellipsis)
             Button({open(item)}){Text("Редактировать сцены")}
+            OutlinedButton({autodraft(item)},modifier=Modifier.fillMaxWidth()){
+                Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(6.dp))
+                Text("✨ Создать раскадровку по сюжету")
+            }
         }}
     }
 }
 
 @Composable
 private fun ScenesScreen(series:SeriesEntity?,episode:EpisodeEntity?,episodes:List<EpisodeEntity>,
-                         items:List<SceneEntity>,add:()->Unit,edit:(SceneEntity)->Unit,photo:(SceneEntity)->Unit,
+                         items:List<SceneEntity>,autodraft:()->Unit,add:()->Unit,
+                         edit:(SceneEntity)->Unit,photo:(SceneEntity)->Unit,
                          remove:(SceneEntity)->Unit,swap:(SceneEntity,SceneEntity)->Unit,
                          render:()->Unit,speak:(String)->Unit,chooseEpisode:()->Unit){
     MainScroll {
@@ -379,6 +391,13 @@ private fun ScenesScreen(series:SeriesEntity?,episode:EpisodeEntity?,episodes:Li
             }
             Text("Общая длительность: ${items.sumOf{it.durationSec}} сек. Локальный экспорт до 90 сек.",fontSize=12.sp)
         }
+        Button(onClick=autodraft,enabled=items.isEmpty(),modifier=Modifier.fillMaxWidth()){
+            Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(8.dp))
+            Text("✨ Создать раскадровку по сюжету")
+        }
+        Text(if(items.isEmpty())"Приложение создаст 8 редактируемых сцен по вашему сюжету. Это локальная раскадровка без генерации изображений и видео."
+             else "Раскадровка уже создана. Чтобы её не потерять, автоматическая замена отключена.",
+             fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Button(add,Modifier.fillMaxWidth()){Text("＋ Добавить сцену")}
         items.sortedWith(compareBy<SceneEntity>{it.position}.thenBy{it.id}).forEachIndexed { index,scene->
             StudioPanel(Modifier.fillMaxWidth()){
@@ -401,13 +420,15 @@ private fun ScenesScreen(series:SeriesEntity?,episode:EpisodeEntity?,episodes:Li
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())){
                     TextButton({edit(scene)}){Text("Редактировать")}
                     TextButton({photo(scene)}){Text("Картинка")}
-                    TextButton({speak(scene.dialogue)}){Text("Слушать")}
+                    TextButton(onClick={speak(scene.dialogue)},enabled=scene.dialogue.isNotBlank()){Text("Слушать")}
                     IconButton(onClick={if(index>0)swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index-1])},enabled=index>0){Icon(Icons.Default.ArrowUpward,"Выше")}
                     IconButton(onClick={if(index<items.lastIndex)swap(items.sortedBy{it.position}[index],items.sortedBy{it.position}[index+1])},enabled=index<items.lastIndex){Icon(Icons.Default.ArrowDownward,"Ниже")}
                     IconButton({remove(scene)}){Icon(Icons.Default.Delete,"Удалить")}
                 }
             }
         }
+        if(items.isEmpty()) Text("Для экспорта сначала создайте сцены. Кнопка MP4 станет доступной после этого.",
+            fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Button(render,enabled=items.isNotEmpty(),modifier=Modifier.fillMaxWidth()){
             Icon(Icons.Default.MovieCreation,null);Spacer(Modifier.width(8.dp));Text("Собрать MP4 (без звука)")
         }
