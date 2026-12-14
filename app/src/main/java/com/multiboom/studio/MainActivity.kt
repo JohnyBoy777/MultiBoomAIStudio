@@ -530,19 +530,39 @@ private fun BackupScreen(onExport:()->Unit,onImport:()->Unit){
 
 @Composable
 private fun ProvidersScreen(){
+    val ctx=LocalContext.current
+    val choices=listOf(
+        Triple("Сценарии и педагогическая проверка","Claude API или OpenAI API",
+            "https://platform.openai.com/docs/overview"),
+        Triple("Персонажи и фоны","Runway Image или GPT Image",
+            "https://docs.dev.runwayml.com/guides/models/"),
+        Triple("Анимация сцен","Runway Gen-4.5 / Gen-4 Turbo / Kling",
+            "https://docs.dev.runwayml.com/guides/models/"),
+        Triple("Русские голоса","TTS через отдельный лицензированный API",
+            "https://docs.dev.runwayml.com/"),
+        Triple("Публикация на YouTube","YouTube Data API + OAuth 2.0",
+            "https://developers.google.com/youtube/v3")
+    )
     MainScroll {
-        TitleBlock("Подключённые ИИ-сервисы","Прозрачный статус интеграций")
-        listOf("Сценарии · удалённая языковая модель",
-            "Изображения · генератор кадров",
-            "Видео · анимация персонажей",
-            "Голос · профессиональный синтез",
-            "Музыка · лицензионный генератор",
-            "YouTube Data API · OAuth 2.0").forEach { name->StudioPanel(Modifier.fillMaxWidth()){
-                Text(name,fontWeight=FontWeight.Bold)
-                Pill("Не подключено")
-                Text("Нужен документированный API, собственный аккаунт и безопасное хранение токенов.",fontSize=12.sp)
-            }}
-        Text("Никакие платные операции приложение сейчас не запускает.",fontSize=13.sp,color=Orange)
+        TitleBlock("ИИ-модели для мультстудии","Выбираем инструменты под задачи. Реальные облачные интеграции ещё не подключены.")
+        StudioPanel(Modifier.fillMaxWidth()){
+            Text("✅ Работает сейчас",fontWeight=FontWeight.Bold,color=Mint)
+            Text("Локальная раскадровка по сюжету, редактирование сцен, системный голосовой предпросмотр и экспорт видео из изображений.",fontSize=13.sp)
+            Text("Облачные модели нельзя использовать только по подписке на приложение: нужен API-доступ и разрешение на расходы.",fontSize=12.sp)
+        }
+        choices.forEach { (kind,name,url)->
+            StudioPanel(Modifier.fillMaxWidth()){
+                Text(kind,fontWeight=FontWeight.Bold)
+                Text(name,color=Orange,fontSize=15.sp)
+                Pill("API пока не подключён")
+                Text("Для подключения понадобится учётная запись разработчика и безопасное хранение ключа за пределами APK.",fontSize=12.sp)
+                OutlinedButton(onClick={
+                    try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}
+                    catch(e:Exception){Toast.makeText(ctx,"Не удалось открыть ссылку",Toast.LENGTH_SHORT).show()}
+                }){Text("Открыть документацию")}
+            }
+        }
+        Text("Платные запросы не выполняются. Настройки будущих интеграций появятся после подключения API-провайдеров.",fontSize=12.sp,color=Orange)
     }
 }
 
